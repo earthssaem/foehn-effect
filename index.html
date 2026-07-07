@@ -1,0 +1,1006 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>푄 현상 인터랙티브 실험실</title>
+<style>
+  :root {
+    --surface-1: #fcfcfb;
+    --page: #f9f9f7;
+    --ink-1: #0b0b0b;
+    --ink-2: #52514e;
+    --ink-muted: #898781;
+    --grid: #e1e0d9;
+    --axis: #c3c2b7;
+    --border: rgba(11,11,11,0.10);
+    --dry: #e34948;      /* 건조 단열 변화 */
+    --moist: #2a78d6;    /* 습윤 단열 변화 */
+    --dew: #1baf7a;      /* 이슬점 변화 */
+    --good: #0ca30c;
+    --good-text: #006300;
+    --critical: #d03b3b;
+    --accent: #2a78d6;
+    --sky-top: #bfdcf7;
+    --sky-bottom: #eaf3fc;
+    --mtn-1: #8fae8b;
+    --mtn-2: #5f8a5c;
+    --ground: #6f9a6b;
+    --cloud: #ffffff;
+    --cloud-line: #b9c4cc;
+    --card: #ffffff;
+    --chip: #f0efec;
+    --warm-glow: rgba(235,104,52,0.16);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --surface-1: #1a1a19;
+      --page: #0d0d0d;
+      --ink-1: #ffffff;
+      --ink-2: #c3c2b7;
+      --ink-muted: #898781;
+      --grid: #2c2c2a;
+      --axis: #383835;
+      --border: rgba(255,255,255,0.10);
+      --dry: #e66767;
+      --moist: #3987e5;
+      --dew: #199e70;
+      --good: #0ca30c;
+      --good-text: #0ca30c;
+      --sky-top: #16283c;
+      --sky-bottom: #1f3247;
+      --mtn-1: #3d5240;
+      --mtn-2: #2c3d2f;
+      --ground: #334631;
+      --cloud: #d7dde2;
+      --cloud-line: #7c868d;
+      --card: #22221f;
+      --chip: #2c2c2a;
+      --warm-glow: rgba(235,104,52,0.22);
+    }
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: "Pretendard", "Noto Sans KR", system-ui, -apple-system, "Segoe UI", sans-serif;
+    background: var(--page);
+    color: var(--ink-1);
+    line-height: 1.55;
+  }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 20px 16px 60px; }
+
+  header.hero { text-align: center; padding: 18px 8px 6px; }
+  header.hero h1 { font-size: clamp(24px, 4vw, 34px); letter-spacing: -0.5px; }
+  header.hero p { color: var(--ink-2); margin-top: 6px; font-size: 15px; }
+
+  nav.tabs {
+    display: flex; gap: 8px; justify-content: center; flex-wrap: wrap;
+    margin: 18px 0 20px; position: sticky; top: 0; z-index: 30;
+    background: var(--page); padding: 10px 0;
+  }
+  nav.tabs button {
+    font: inherit; font-weight: 600; font-size: 15px;
+    padding: 9px 18px; border-radius: 999px; cursor: pointer;
+    border: 1px solid var(--border); background: var(--card); color: var(--ink-2);
+    transition: transform .12s ease, background .12s ease;
+  }
+  nav.tabs button:hover { transform: translateY(-1px); }
+  nav.tabs button.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+  section.tab { display: none; }
+  section.tab.active { display: block; animation: fadein .25s ease; }
+  @keyframes fadein { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+  .card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 16px; padding: 16px;
+  }
+
+  /* ---------- controls ---------- */
+  .controls { display: flex; flex-wrap: wrap; gap: 16px 26px; align-items: flex-end; margin-bottom: 14px; }
+  .ctrl { min-width: 190px; flex: 1; }
+  .ctrl label { display: flex; justify-content: space-between; font-size: 14px; font-weight: 600; color: var(--ink-2); margin-bottom: 4px; }
+  .ctrl label output { color: var(--ink-1); font-variant-numeric: tabular-nums; }
+  input[type=range] { width: 100%; accent-color: var(--accent); cursor: pointer; }
+  .buttons { display: flex; gap: 8px; flex-wrap: wrap; }
+  .btn {
+    font: inherit; font-weight: 700; font-size: 15px; cursor: pointer;
+    border: 1px solid var(--border); border-radius: 12px;
+    padding: 9px 16px; background: var(--chip); color: var(--ink-1);
+    transition: transform .1s ease;
+  }
+  .btn:hover { transform: translateY(-1px); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn.small { font-size: 13px; padding: 6px 11px; font-weight: 600; }
+  .btn.speed.on { outline: 2px solid var(--accent); }
+
+  /* ---------- sim layout ---------- */
+  .sim-grid { display: grid; grid-template-columns: 1.35fr 1fr; gap: 14px; }
+  @media (max-width: 900px) { .sim-grid { grid-template-columns: 1fr; } }
+  .panel-title { font-size: 14px; font-weight: 700; color: var(--ink-2); margin-bottom: 6px; }
+  svg { width: 100%; height: auto; display: block; }
+  svg text { font-family: inherit; }
+
+  .readouts { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin-top: 14px; }
+  .ro { background: var(--chip); border-radius: 12px; padding: 10px 12px; }
+  .ro .k { font-size: 12px; color: var(--ink-muted); font-weight: 600; }
+  .ro .v { font-size: 20px; font-weight: 800; font-variant-numeric: tabular-nums; margin-top: 2px; }
+  .ro .v small { font-size: 12px; font-weight: 600; color: var(--ink-2); }
+  .ro.dry .v { color: var(--dry); }
+  .ro.dew .v { color: var(--dew); }
+
+  .narration {
+    margin-top: 14px; border-left: 4px solid var(--accent);
+    background: var(--card); border-radius: 12px; padding: 14px 16px;
+    border-top: 1px solid var(--border); border-right: 1px solid var(--border); border-bottom: 1px solid var(--border);
+    min-height: 96px;
+  }
+  .narration h3 { font-size: 16px; margin-bottom: 4px; }
+  .narration p { font-size: 14.5px; color: var(--ink-2); }
+  .stepper { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+
+  details.datatable { margin-top: 14px; }
+  details.datatable summary { cursor: pointer; font-weight: 600; color: var(--ink-2); font-size: 14px; }
+  table.vals { border-collapse: collapse; margin-top: 8px; width: 100%; font-size: 14px; }
+  table.vals th, table.vals td { border: 1px solid var(--grid); padding: 6px 10px; text-align: center; font-variant-numeric: tabular-nums; }
+  table.vals th { background: var(--chip); font-weight: 700; }
+
+  .tooltip {
+    position: fixed; pointer-events: none; z-index: 50;
+    background: var(--card); border: 1px solid var(--border); border-radius: 10px;
+    box-shadow: 0 4px 16px rgba(0,0,0,.18);
+    padding: 8px 11px; font-size: 13px; display: none; min-width: 150px;
+  }
+  .tooltip b { font-variant-numeric: tabular-nums; }
+  .tooltip .row { display: flex; justify-content: space-between; gap: 12px; }
+  .tooltip .sw { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 5px; }
+
+  /* ---------- concept cards ---------- */
+  .concept-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; }
+  .concept-grid .card h3 { font-size: 17px; margin-bottom: 8px; }
+  .concept-grid .card p, .concept-grid .card li { font-size: 14.5px; color: var(--ink-2); }
+  .concept-grid .card ul { padding-left: 18px; margin-top: 6px; }
+  .concept-grid .card li { margin: 4px 0; }
+  .formula {
+    background: var(--chip); border-radius: 10px; padding: 10px 12px; margin: 8px 0;
+    font-weight: 700; text-align: center; font-size: 16px; font-variant-numeric: tabular-nums;
+  }
+  .rate-table { border-collapse: collapse; width: 100%; font-size: 14px; margin-top: 6px; }
+  .rate-table th, .rate-table td { border: 1px solid var(--grid); padding: 7px 8px; text-align: center; }
+  .rate-table th { background: var(--chip); }
+  .tag { display: inline-block; font-size: 12px; font-weight: 700; border-radius: 999px; padding: 2px 10px; margin-right: 6px; }
+  .tag.dry { background: color-mix(in srgb, var(--dry) 14%, transparent); color: var(--dry); }
+  .tag.moist { background: color-mix(in srgb, var(--moist) 14%, transparent); color: var(--moist); }
+  .tag.dew { background: color-mix(in srgb, var(--dew) 16%, transparent); color: var(--good-text); }
+
+  /* ---------- quiz ---------- */
+  .quiz-wrap { max-width: 720px; margin: 0 auto; }
+  .quiz-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
+  .scorebox { display: flex; gap: 10px; }
+  .scorebox .chip { background: var(--chip); border-radius: 999px; padding: 6px 14px; font-weight: 700; font-size: 14px; }
+  .scenario { background: var(--chip); border-radius: 12px; padding: 14px 16px; font-size: 15px; margin-bottom: 14px; }
+  .scenario b { font-variant-numeric: tabular-nums; }
+  .qcard h3 { font-size: 17px; margin-bottom: 10px; }
+  .answer-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .answer-row input {
+    font: inherit; font-size: 17px; font-weight: 700; width: 140px;
+    padding: 9px 12px; border-radius: 12px; border: 1.5px solid var(--axis);
+    background: var(--card); color: var(--ink-1); font-variant-numeric: tabular-nums;
+  }
+  .answer-row input:focus { outline: 2px solid var(--accent); border-color: var(--accent); }
+  .answer-row .unit { font-weight: 700; color: var(--ink-2); }
+  .feedback { margin-top: 12px; border-radius: 12px; padding: 12px 14px; font-size: 14.5px; display: none; }
+  .feedback.ok { display: block; background: color-mix(in srgb, var(--good) 12%, transparent); border: 1px solid color-mix(in srgb, var(--good) 40%, transparent); }
+  .feedback.no { display: block; background: color-mix(in srgb, var(--critical) 10%, transparent); border: 1px solid color-mix(in srgb, var(--critical) 35%, transparent); }
+  .feedback .head { font-weight: 800; margin-bottom: 4px; }
+  .hintbox { margin-top: 10px; font-size: 14px; color: var(--ink-2); background: var(--chip); border-radius: 10px; padding: 10px 12px; display: none; }
+  .progress-dots { display: flex; gap: 6px; margin: 4px 0 14px; }
+  .progress-dots span { width: 26px; height: 8px; border-radius: 999px; background: var(--chip); }
+  .progress-dots span.done-ok { background: var(--good); }
+  .progress-dots span.done-no { background: var(--critical); }
+  .progress-dots span.now { outline: 2px solid var(--accent); }
+  .quiz-final { text-align: center; padding: 26px 10px; }
+  .quiz-final .big { font-size: 44px; }
+  .quiz-final h3 { font-size: 22px; margin: 8px 0 4px; }
+  .quiz-final p { color: var(--ink-2); }
+
+  .rain-drop { stroke: var(--moist); stroke-width: 1.6; stroke-linecap: round; opacity: .75; animation: fall 1s linear infinite; }
+  @keyframes fall { from { transform: translateY(0); opacity: .85; } to { transform: translateY(30px); opacity: 0; } }
+
+  footer { text-align: center; color: var(--ink-muted); font-size: 13px; margin-top: 40px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="hero">
+    <h1>⛰️ 푄 현상 인터랙티브 실험실</h1>
+    <p>공기 덩어리와 함께 산을 넘으며, 바람이 <b>고온 건조</b>해지는 비밀을 직접 실험해 보세요!</p>
+  </header>
+
+  <nav class="tabs" role="tablist">
+    <button class="active" data-tab="sim">🎮 시뮬레이션</button>
+    <button data-tab="concept">📚 개념 정리</button>
+    <button data-tab="quiz">🏆 도전 퀴즈</button>
+  </nav>
+
+  <!-- ================= 시뮬레이션 ================= -->
+  <section class="tab active" id="tab-sim">
+    <div class="card">
+      <div class="controls">
+        <div class="ctrl">
+          <label>A 지점 기온 <output id="outT0">25℃</output></label>
+          <input type="range" id="inT0" min="15" max="35" step="1" value="25">
+        </div>
+        <div class="ctrl">
+          <label>A 지점 이슬점 <output id="outTd0">13℃</output></label>
+          <input type="range" id="inTd0" min="0" max="23" step="1" value="13">
+        </div>
+        <div class="ctrl">
+          <label>산의 높이 <output id="outM">2,500 m</output></label>
+          <input type="range" id="inM" min="1000" max="3500" step="100" value="2500">
+        </div>
+        <div class="buttons">
+          <button class="btn primary" id="btnPlay">▶ 출발!</button>
+          <button class="btn" id="btnReset">⏮ 처음으로</button>
+          <button class="btn small speed" data-speed="0.5">0.5×</button>
+          <button class="btn small speed on" data-speed="1">1×</button>
+          <button class="btn small speed" data-speed="2">2×</button>
+        </div>
+      </div>
+
+      <div class="sim-grid">
+        <div>
+          <div class="panel-title">산을 넘는 공기 덩어리</div>
+          <svg id="svgMtn" viewBox="0 0 800 470" role="img" aria-label="산을 넘는 공기 덩어리 애니메이션"></svg>
+        </div>
+        <div>
+          <div class="panel-title">높이 – 기온 그래프 <span style="font-weight:400;color:var(--ink-muted)">(그래프 위에 마우스를 올려 보세요)</span></div>
+          <svg id="svgGraph" viewBox="0 0 520 470" role="img" aria-label="높이-기온 그래프"></svg>
+        </div>
+      </div>
+
+      <div class="readouts">
+        <div class="ro"><div class="k">현재 높이</div><div class="v" id="roZ">0 <small>m</small></div></div>
+        <div class="ro dry"><div class="k">공기 덩어리 기온</div><div class="v" id="roT">25.0 <small>℃</small></div></div>
+        <div class="ro dew"><div class="k">이슬점</div><div class="v" id="roTd">13.0 <small>℃</small></div></div>
+        <div class="ro"><div class="k">지금 일어나는 변화</div><div class="v" id="roPhase" style="font-size:15px">출발 대기 중</div></div>
+        <div class="ro"><div class="k">A와 D의 기온 차</div><div class="v" id="roDelta">— <small>℃</small></div></div>
+      </div>
+
+      <div class="narration">
+        <h3 id="narTitle">🌬️ 준비되었나요?</h3>
+        <p id="narText">슬라이더로 기온·이슬점·산의 높이를 정하고 [▶ 출발!]을 눌러 보세요. 공기 덩어리가 산을 넘는 동안 어떤 일이 일어나는지 실시간으로 보여 드릴게요. 아래 [단계별로 보기] 버튼으로 한 장면씩 볼 수도 있어요.</p>
+        <div class="stepper">
+          <button class="btn small" id="btnPrev">◀ 이전 단계</button>
+          <button class="btn small" id="btnNext">다음 단계 ▶</button>
+        </div>
+      </div>
+
+      <details class="datatable">
+        <summary>📋 주요 지점 값 한눈에 보기 (표)</summary>
+        <table class="vals" id="valTable"></table>
+      </details>
+    </div>
+  </section>
+
+  <!-- ================= 개념 정리 ================= -->
+  <section class="tab" id="tab-concept">
+    <div class="concept-grid">
+      <div class="card">
+        <h3>🎈 단열 변화란?</h3>
+        <p>공기 덩어리가 외부와 열을 주고받지 않은 채 <b>스스로 온도가 변하는 것</b>이에요.</p>
+        <ul>
+          <li><b>상승</b> → 주변 기압↓ → <b>팽창</b> → 내부 에너지를 쓰므로 <b>기온↓</b> (단열 팽창)</li>
+          <li><b>하강</b> → 주변 기압↑ → <b>압축</b> → 일을 받아 <b>기온↑</b> (단열 압축)</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>📏 세 가지 변화율 (100 m당)</h3>
+        <table class="rate-table">
+          <tr><th>구분</th><th>변화율</th><th>언제?</th></tr>
+          <tr><td><span class="tag dry">건조 단열</span></td><td><b>1.0 ℃</b></td><td>구름이 없을 때 (불포화)</td></tr>
+          <tr><td><span class="tag moist">습윤 단열</span></td><td><b>0.5 ℃</b></td><td>구름 속 (포화 상태)</td></tr>
+          <tr><td><span class="tag dew">이슬점</span></td><td><b>0.2 ℃</b></td><td>불포화 상태로 오르내릴 때</td></tr>
+        </table>
+        <p style="margin-top:8px">구름 속에서는 수증기가 응결하며 <b>숨은열(응결열)</b>을 내놓기 때문에 기온이 절반(0.5 ℃)만 떨어져요.</p>
+      </div>
+      <div class="card">
+        <h3>☁️ 상승 응결 고도 H</h3>
+        <p>기온은 1 ℃, 이슬점은 0.2 ℃씩 낮아지다가 <b>둘이 만나는 높이</b>에서 응결이 시작되어 구름이 생겨요.</p>
+        <div class="formula">H = 125 × (기온 − 이슬점) m</div>
+        <p>예) 기온 25 ℃, 이슬점 13 ℃ → H = 125 × 12 = <b>1,500 m</b></p>
+      </div>
+      <div class="card">
+        <h3>🔥 왜 D는 A보다 덥고 건조할까?</h3>
+        <ul>
+          <li>올라갈 때는 구름 구간에서 <b>0.5 ℃/100 m</b>로 천천히 식지만,</li>
+          <li>내려올 때는 구름이 사라져 처음부터 끝까지 <b>1 ℃/100 m</b>로 빠르게 데워져요.</li>
+          <li>수증기는 비가 되어 산 앞쪽에 두고 왔으니 <b>이슬점은 낮아진 채</b>예요.</li>
+        </ul>
+        <p style="margin-top:6px">→ 산을 넘은 바람은 <b>고온 · 건조</b>! 이것이 <b>푄 현상</b>입니다.</p>
+      </div>
+      <div class="card">
+        <h3>🌍 실제 사례</h3>
+        <ul>
+          <li><b>높새바람</b> — 늦봄~초여름, 오호츠크해 기단이 태백산맥을 넘으며 영서·경기 지방에 부는 고온 건조한 북동풍. 가뭄과 농작물 피해를 일으켜요.</li>
+          <li><b>푄(Föhn)</b> — 알프스를 넘어 부는 바람. 이 현상 이름의 어원!</li>
+          <li><b>치누크(Chinook)</b> — 로키산맥을 넘어 겨울 눈을 순식간에 녹이는 바람. ‘눈 먹는 바람’이라 불려요.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>🧭 그래프 읽는 법</h3>
+        <p>시뮬레이션의 오른쪽 그래프는 교과서 그림과 같아요.</p>
+        <ul>
+          <li>기울기가 <b>완만한</b> 선 = 습윤 단열 변화 (천천히 식음)</li>
+          <li>기울기가 <b>급한</b> 선 = 건조 단열 변화</li>
+          <li>구름 속에서는 <b>이슬점 = 기온</b> (두 선이 겹쳐요)</li>
+          <li>D가 A보다 오른쪽(고온)·이슬점은 왼쪽(건조)에 찍히는지 확인!</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 퀴즈 ================= -->
+  <section class="tab" id="tab-quiz">
+    <div class="quiz-wrap">
+      <div class="quiz-head">
+        <h2 style="font-size:20px">🏆 푄 마스터 도전!</h2>
+        <div class="scorebox">
+          <div class="chip">점수 <span id="qScore">0</span></div>
+          <div class="chip">🔥 연속 <span id="qStreak">0</span></div>
+        </div>
+      </div>
+      <div class="progress-dots" id="qDots"></div>
+      <div class="scenario" id="qScenario"></div>
+      <div class="card qcard" id="qCard">
+        <h3 id="qText"></h3>
+        <div class="answer-row">
+          <input type="number" step="any" id="qInput" placeholder="정답 입력" aria-label="정답 입력">
+          <span class="unit" id="qUnit"></span>
+          <button class="btn primary" id="qCheck">확인</button>
+          <button class="btn small" id="qHint">💡 힌트</button>
+        </div>
+        <div class="hintbox" id="qHintBox"></div>
+        <div class="feedback" id="qFeedback"></div>
+        <div style="margin-top:12px; display:none" id="qNextWrap">
+          <button class="btn primary" id="qNext">다음 문제 ▶</button>
+        </div>
+      </div>
+      <div class="quiz-final card" id="qFinal" style="display:none"></div>
+    </div>
+  </section>
+
+  <footer>기온·이슬점·산 높이를 바꿔 가며 여러 번 실험해 보세요 · 지구과학 학습용</footer>
+</div>
+
+<div class="tooltip" id="gTooltip"></div>
+
+<script>
+"use strict";
+/* ==================== 물리 모델 ====================
+   건조 단열 감률 1.0 ℃/100 m · 습윤 단열 감률 0.5 ℃/100 m · 이슬점 감률 0.2 ℃/100 m
+   상승 응결 고도 H = 125 × (T − Td) m                                        */
+const GD = 1.0 / 100, GM = 0.5 / 100, GDEW = 0.2 / 100;
+
+const state = {
+  T0: 25, Td0: 13, M: 2500,
+  u: 0,                // 이동한 누적 고도 (0 → M 상승, M → 2M 하강)
+  playing: false, speed: 1,
+  stepIdx: 0, lastPhase: null,
+};
+
+function keyValues() {
+  const { T0, Td0, M } = state;
+  const Hraw = 125 * (T0 - Td0);
+  const cloud = Hraw < M;
+  const H = cloud ? Hraw : M;
+  const TB = T0 - GD * H;                       // B(응결 고도) 기온
+  const TC = cloud ? TB - GM * (M - H) : T0 - GD * M;   // 정상 기온
+  const TdC = cloud ? TC : Td0 - GDEW * M;      // 정상 이슬점
+  const TD = TC + GD * M;                       // D 기온
+  const TdD = TdC + GDEW * M;                   // D 이슬점
+  return { H: Hraw, Hc: H, cloud, TB, TC, TdC, TD, TdD };
+}
+
+function parcelAt(u) {
+  const { T0, Td0, M } = state;
+  const k = keyValues();
+  if (u <= M) { // 상승
+    const z = u;
+    if (!k.cloud || z <= k.Hc) {
+      return { z, T: T0 - GD * z, Td: Td0 - GDEW * z, phase: "dry-up", side: "up" };
+    }
+    const T = k.TB - GM * (z - k.Hc);
+    return { z, T, Td: T, phase: "moist-up", side: "up" };
+  }
+  const z = 2 * M - u; // 하강
+  return { z, T: k.TC + GD * (M - z), Td: k.TdC + GDEW * (M - z), phase: "dry-down", side: "down" };
+}
+
+const fmt = (v, d = 1) => v.toLocaleString("ko-KR", { minimumFractionDigits: d, maximumFractionDigits: d });
+const fmt0 = v => Math.round(v).toLocaleString("ko-KR");
+
+/* ==================== 산 그림 ==================== */
+const MW = 800, MH = 470, GROUND_Y = 415, APEX_X = 400, BASE_L = 120, BASE_R = 680;
+const PX_PER_M = 330 / 3500;
+const zToY = z => GROUND_Y - z * PX_PER_M;
+const profile = x => {
+  if (x <= BASE_L || x >= BASE_R) return 0;
+  return state.M * 0.5 * (1 + Math.cos(2 * Math.PI * (x - APEX_X) / (BASE_R - BASE_L)));
+};
+// 왼쪽 사면에서 높이 z가 되는 x
+const xAtZLeft = z => {
+  const c = 2 * z / state.M - 1;
+  if (c > 1 || c < -1) return APEX_X;
+  return APEX_X - Math.acos(c) * (BASE_R - BASE_L) / (2 * Math.PI);
+};
+const X_START = 42, X_END = 758;
+function parcelXY(u) {
+  const p = parcelAt(u);
+  const { M } = state;
+  // 수평 위치: 진행 비율에 맞춰 시작 평지 → 산 → 끝 평지
+  const total = 2 * M;
+  const frac = total ? u / total : 0;
+  let x;
+  if (frac < 0.08) x = X_START + (frac / 0.08) * (BASE_L - X_START);
+  else if (frac > 0.92) x = BASE_R + ((frac - 0.92) / 0.08) * (X_END - BASE_R);
+  else {
+    const f = (frac - 0.08) / 0.84;
+    x = BASE_L + f * (BASE_R - BASE_L);
+  }
+  // 산 위에서는 산 표면 높이를 따르되, 물리 높이(p.z)를 사용해 y를 계산
+  return { x, y: zToY(p.z) - 20, p };
+}
+
+const svgM = document.getElementById("svgMtn");
+function buildMountain() {
+  const k = keyValues();
+  const pts = [];
+  for (let x = BASE_L; x <= BASE_R; x += 8) pts.push(`${x},${zToY(profile(x))}`);
+  const mtnPath = `M${BASE_L},${GROUND_Y} L${pts.join(" L")} L${BASE_R},${GROUND_Y} Z`;
+
+  // 구름 (바람받이쪽, H 이상 구간)
+  let clouds = "", rain = "";
+  if (k.cloud) {
+    const xB = xAtZLeft(k.Hc);
+    const blobs = [];
+    const n = 7;
+    for (let i = 0; i <= n; i++) {
+      const x = xB + (APEX_X + 34 - xB) * (i / n);
+      const z = Math.min(profile(Math.min(x, APEX_X)), state.M);
+      const y = zToY(Math.max(z, k.Hc)) - 16;
+      const r = 15 + 9 * Math.sin((i / n) * Math.PI);
+      blobs.push(`<circle cx="${x}" cy="${y}" r="${r}"/>`);
+      blobs.push(`<circle cx="${x - 8}" cy="${y + 8}" r="${r * 0.75}"/>`);
+    }
+    clouds = `<g fill="var(--cloud)" stroke="var(--cloud-line)" stroke-width="1" opacity="0.95">${blobs.join("")}</g>`;
+    if (state.M - k.Hc > 250) {
+      const drops = [];
+      for (let i = 0; i < 12; i++) {
+        const x = xB + 14 + (APEX_X - 30 - xB) * (i / 11) + (i % 3) * 4;
+        const zTop = Math.max(profile(x) - 60, k.Hc - 40);
+        const y = zToY(zTop);
+        drops.push(`<line class="rain-drop" x1="${x}" y1="${y}" x2="${x - 3}" y2="${y + 12}" style="animation-delay:${(i * 0.17) % 1}s"/>`);
+      }
+      rain = `<g>${drops.join("")}</g>`;
+    }
+  }
+
+  // H 점선
+  const yH = zToY(k.Hc);
+  const hLine = k.cloud
+    ? `<line x1="30" x2="770" y1="${yH}" y2="${yH}" stroke="var(--ink-muted)" stroke-width="1.4" stroke-dasharray="7 5"/>
+       <text x="766" y="${yH - 7}" text-anchor="end" font-size="14" font-weight="700" fill="var(--ink-2)">H = ${fmt0(k.Hc)} m (상승 응결 고도)</text>`
+    : `<text x="766" y="70" text-anchor="end" font-size="14" font-weight="700" fill="var(--ink-2)">이번 조건에서는 구름이 생기지 않아요!</text>`;
+
+  // 주요 지점
+  const dots = [];
+  const dot = (x, y, name, dx, dy) =>
+    dots.push(`<circle cx="${x}" cy="${y}" r="6" fill="var(--ink-1)"/><text x="${x + dx}" y="${y + dy}" font-size="17" font-weight="800" fill="var(--ink-1)">${name}</text>`);
+  dot(BASE_L, GROUND_Y, "A", -26, 6);
+  if (k.cloud) dot(xAtZLeft(k.Hc), zToY(k.Hc), "B", -26, 6);
+  dot(APEX_X, zToY(state.M), "C", -6, -14);
+  dot(BASE_R, GROUND_Y, "D", 14, 6);
+
+  svgM.innerHTML = `
+    <defs>
+      <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="var(--sky-top)"/><stop offset="1" stop-color="var(--sky-bottom)"/>
+      </linearGradient>
+      <linearGradient id="mtn" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="var(--mtn-1)"/><stop offset="1" stop-color="var(--mtn-2)"/>
+      </linearGradient>
+    </defs>
+    <rect x="0" y="0" width="${MW}" height="${MH}" rx="14" fill="url(#sky)"/>
+    <rect x="${MW / 2}" y="0" width="${MW / 2}" height="${GROUND_Y}" fill="var(--warm-glow)" id="warmGlow" opacity="0"/>
+    <text x="740" y="46" font-size="34" text-anchor="middle">☀️</text>
+    <text x="56" y="52" font-size="28" text-anchor="middle">🌬️</text>
+    <rect x="0" y="${GROUND_Y}" width="${MW}" height="${MH - GROUND_Y}" fill="var(--ground)"/>
+    <path d="${mtnPath}" fill="url(#mtn)" stroke="var(--mtn-2)" stroke-width="2"/>
+    ${clouds}${rain}${hLine}${dots.join("")}
+    <g id="parcelG"></g>`;
+}
+
+function drawParcel() {
+  const { x, y, p } = parcelXY(state.u);
+  const col = p.phase === "moist-up" ? "var(--moist)" : "var(--dry)";
+  const g = svgM.querySelector("#parcelG");
+  if (g) g.innerHTML = `
+    <circle cx="${x}" cy="${y}" r="15" fill="${col}" opacity="0.28"/>
+    <circle cx="${x}" cy="${y}" r="10" fill="${col}"/>
+    <text x="${x}" y="${y + 4.5}" text-anchor="middle" font-size="11" font-weight="800" fill="#fff">💨</text>
+    <rect x="${x - 34}" y="${y - 42}" width="68" height="22" rx="7" fill="var(--card)" stroke="var(--border)"/>
+    <text x="${x}" y="${y - 26}" text-anchor="middle" font-size="13.5" font-weight="800" fill="${col}">${fmt(p.T)}℃</text>`;
+  const glow = svgM.querySelector("#warmGlow");
+  if (glow) glow.setAttribute("opacity", p.side === "down" && state.u > state.M ? "1" : "0");
+}
+
+/* ==================== 그래프 ==================== */
+const GW = 520, GH = 470, GMg = { l: 62, r: 22, t: 42, b: 50 };
+let gScale = null;
+
+function graphScales() {
+  const k = keyValues();
+  const temps = [state.T0, state.Td0, k.TB, k.TC, k.TdC, k.TD, k.TdD];
+  const tMin = Math.floor((Math.min(...temps) - 2) / 5) * 5;
+  const tMax = Math.ceil((Math.max(...temps) + 2) / 5) * 5;
+  const zMax = Math.ceil((state.M + 200) / 500) * 500;
+  const xs = t => GMg.l + (t - tMin) / (tMax - tMin) * (GW - GMg.l - GMg.r);
+  const ys = z => GH - GMg.b - z / zMax * (GH - GMg.t - GMg.b);
+  return { tMin, tMax, zMax, xs, ys };
+}
+
+// 경로 정의: [시작u, 끝u, 시작점(T,z), 끝점(T,z)]
+function tempSegs() {
+  const k = keyValues(), M = state.M;
+  if (!k.cloud) return [
+    { u0: 0, u1: M, a: [state.T0, 0], b: [k.TC, M], cls: "dry" },
+    { u0: M, u1: 2 * M, a: [k.TC, M], b: [k.TD, 0], cls: "dry" },
+  ];
+  return [
+    { u0: 0, u1: k.Hc, a: [state.T0, 0], b: [k.TB, k.Hc], cls: "dry" },
+    { u0: k.Hc, u1: M, a: [k.TB, k.Hc], b: [k.TC, M], cls: "moist" },
+    { u0: M, u1: 2 * M, a: [k.TC, M], b: [k.TD, 0], cls: "dry" },
+  ];
+}
+function dewSegs() {
+  const k = keyValues(), M = state.M;
+  if (!k.cloud) return [
+    { u0: 0, u1: M, a: [state.Td0, 0], b: [k.TdC, M] },
+    { u0: M, u1: 2 * M, a: [k.TdC, M], b: [k.TdD, 0] },
+  ];
+  return [
+    { u0: 0, u1: k.Hc, a: [state.Td0, 0], b: [k.TB, k.Hc] },
+    { u0: k.Hc, u1: M, a: [k.TB, k.Hc], b: [k.TC, M] },
+    { u0: M, u1: 2 * M, a: [k.TC, M], b: [k.TdD, 0] },
+  ];
+}
+function segPartial(s, u) {
+  if (u <= s.u0) return null;
+  const f = Math.min(1, (u - s.u0) / (s.u1 - s.u0));
+  const T = s.a[0] + (s.b[0] - s.a[0]) * f;
+  const z = s.a[1] + (s.b[1] - s.a[1]) * f;
+  return { a: s.a, b: [T, z] };
+}
+
+const svgG = document.getElementById("svgGraph");
+function buildGraph() {
+  const sc = graphScales(); gScale = sc;
+  const k = keyValues();
+  let grid = "";
+  for (let t = sc.tMin; t <= sc.tMax; t += 5) {
+    const x = sc.xs(t);
+    grid += `<line x1="${x}" x2="${x}" y1="${sc.ys(0)}" y2="${sc.ys(sc.zMax)}" stroke="var(--grid)" stroke-width="1"/>
+             <text x="${x}" y="${sc.ys(0) + 20}" text-anchor="middle" font-size="12.5" fill="var(--ink-muted)" style="font-variant-numeric:tabular-nums">${t}</text>`;
+  }
+  for (let z = 0; z <= sc.zMax; z += 500) {
+    const y = sc.ys(z);
+    grid += `<line x1="${sc.xs(sc.tMin)}" x2="${sc.xs(sc.tMax)}" y1="${y}" y2="${y}" stroke="var(--grid)" stroke-width="1"/>
+             <text x="${sc.xs(sc.tMin) - 7}" y="${y + 4}" text-anchor="end" font-size="12.5" fill="var(--ink-muted)" style="font-variant-numeric:tabular-nums">${fmt0(z)}</text>`;
+  }
+
+  // 전체 경로 (연하게 미리 보여주기)
+  const ghost = (segs, color, dash) => segs.map(s =>
+    `<line x1="${sc.xs(s.a[0])}" y1="${sc.ys(s.a[1])}" x2="${sc.xs(s.b[0])}" y2="${sc.ys(s.b[1])}"
+       stroke="${color}" stroke-width="1.5" ${dash ? `stroke-dasharray="${dash}"` : ""} opacity="0.22"/>`).join("");
+
+  // 직접 라벨
+  const mid = s => [(s.a[0] + s.b[0]) / 2, (s.a[1] + s.b[1]) / 2];
+  const ts = tempSegs(), ds = dewSegs();
+  let labels = "";
+  const up = ts[0], down = ts[ts.length - 1];
+  const mUp = mid(up), mDown = mid(down);
+  // 구름이 없으면 상승·하강 직선이 겹치므로 라벨은 하나만
+  if (k.cloud) labels += `<text x="${sc.xs(mUp[0]) - 8}" y="${sc.ys(mUp[1]) - 6}" text-anchor="end" font-size="12.5" font-weight="700" fill="var(--dry)">건조 단열 변화</text>`;
+  labels += `<text x="${sc.xs(mDown[0]) + 10}" y="${sc.ys(mDown[1])}" font-size="12.5" font-weight="700" fill="var(--dry)">건조 단열 변화</text>`;
+  if (k.cloud) {
+    const mM = mid(ts[1]);
+    labels += `<text x="${sc.xs(mM[0]) + 9}" y="${sc.ys(mM[1]) - 6}" font-size="12.5" font-weight="700" fill="var(--moist)">습윤 단열 변화</text>`;
+  }
+  const mD1 = mid(ds[0]);
+  labels += `<text x="${sc.xs(mD1[0]) - 8}" y="${sc.ys(mD1[1]) + 14}" text-anchor="end" font-size="12.5" font-weight="700" fill="var(--dew)">이슬점 변화</text>`;
+
+  // H 점선
+  let hline = "";
+  if (k.cloud) {
+    const y = sc.ys(k.Hc);
+    hline = `<line x1="${sc.xs(sc.tMin)}" x2="${sc.xs(sc.tMax)}" y1="${y}" y2="${y}" stroke="var(--ink-muted)" stroke-width="1.2" stroke-dasharray="6 5"/>
+             <text x="${sc.xs(sc.tMin) + 5}" y="${y - 5}" font-size="12" font-weight="700" fill="var(--ink-2)">H</text>`;
+  }
+
+  // 주요 지점 (지나가면 채워짐 → 동적 그룹에서 처리)
+  svgG.innerHTML = `
+    <rect x="0" y="0" width="${GW}" height="${GH}" rx="14" fill="var(--surface-1)" stroke="var(--border)"/>
+    ${grid}
+    <line x1="${sc.xs(sc.tMin)}" x2="${sc.xs(sc.tMax)}" y1="${sc.ys(0)}" y2="${sc.ys(0)}" stroke="var(--axis)" stroke-width="1.5"/>
+    <line x1="${sc.xs(sc.tMin)}" x2="${sc.xs(sc.tMin)}" y1="${sc.ys(0)}" y2="${sc.ys(sc.zMax)}" stroke="var(--axis)" stroke-width="1.5"/>
+    <text x="${GW - GMg.r}" y="${GH - 12}" text-anchor="end" font-size="13" font-weight="700" fill="var(--ink-2)">기온 (℃)</text>
+    <text x="16" y="22" font-size="13" font-weight="700" fill="var(--ink-2)">높이 (m)</text>
+    ${ghost(tempSegs().filter(s => s.cls === "dry"), "var(--dry)")}
+    ${ghost(tempSegs().filter(s => s.cls === "moist"), "var(--moist)", "7 4")}
+    ${ghost(dewSegs(), "var(--dew)", "2 4")}
+    ${hline}${labels}
+    <g id="livePaths"></g>
+    <g id="livePoints"></g>
+    <g id="hoverG"></g>
+    <rect id="hoverPad" x="${GMg.l}" y="${GMg.t}" width="${GW - GMg.l - GMg.r}" height="${GH - GMg.t - GMg.b}" fill="transparent"/>`;
+  bindGraphHover();
+}
+
+function drawGraphLive() {
+  const sc = gScale; if (!sc) return;
+  const k = keyValues();
+  const u = state.u;
+  const seg2line = (s, color, w, dash) => {
+    const p = segPartial(s, u); if (!p) return "";
+    return `<line x1="${sc.xs(p.a[0])}" y1="${sc.ys(p.a[1])}" x2="${sc.xs(p.b[0])}" y2="${sc.ys(p.b[1])}"
+      stroke="${color}" stroke-width="${w}" stroke-linecap="round" ${dash ? `stroke-dasharray="${dash}"` : ""}/>`;
+  };
+  let html = "";
+  tempSegs().forEach(s => html += seg2line(s, s.cls === "moist" ? "var(--moist)" : "var(--dry)", 3, s.cls === "moist" ? "7 4" : null));
+  dewSegs().forEach(s => html += seg2line(s, "var(--dew)", 2.2, "2 4"));
+  svgG.querySelector("#livePaths").innerHTML = html;
+
+  // 지점 마커 + 현재 위치 점
+  const p = parcelAt(u);
+  const pts = [["A", state.T0, 0, 0], ["C", k.TC, state.M, state.M], ["D", k.TD, 0, 2 * state.M]];
+  if (k.cloud) pts.splice(1, 0, ["B", k.TB, k.Hc, k.Hc]);
+  let mk = "";
+  pts.forEach(([nm, T, z, uAt]) => {
+    const visited = u >= uAt - 1;
+    mk += `<circle cx="${sc.xs(T)}" cy="${sc.ys(z)}" r="5.5" fill="${visited ? "var(--ink-1)" : "var(--surface-1)"}" stroke="var(--ink-1)" stroke-width="1.6"/>
+           <text x="${sc.xs(T) + (nm === "A" ? -16 : 10)}" y="${sc.ys(z) + (z === 0 ? -10 : (nm === "C" ? -10 : 4))}" font-size="15" font-weight="800" fill="var(--ink-1)">${nm}</text>`;
+  });
+  // D 이슬점 표시
+  mk += `<circle cx="${sc.xs(k.TdD)}" cy="${sc.ys(0)}" r="4.5" fill="${u >= 2 * state.M - 1 ? "var(--dew)" : "var(--surface-1)"}" stroke="var(--dew)" stroke-width="1.6"/>`;
+  // 움직이는 점
+  mk += `<circle cx="${sc.xs(p.Td)}" cy="${sc.ys(p.z)}" r="6" fill="var(--dew)" stroke="var(--surface-1)" stroke-width="2"/>
+         <circle cx="${sc.xs(p.T)}" cy="${sc.ys(p.z)}" r="7" fill="${p.phase === "moist-up" ? "var(--moist)" : "var(--dry)"}" stroke="var(--surface-1)" stroke-width="2"/>`;
+  svgG.querySelector("#livePoints").innerHTML = mk;
+}
+
+/* --- 그래프 호버 툴팁 --- */
+const tooltip = document.getElementById("gTooltip");
+function bindGraphHover() {
+  const pad = svgG.querySelector("#hoverPad");
+  const hoverG = svgG.querySelector("#hoverG");
+  pad.addEventListener("mousemove", ev => {
+    const sc = gScale; if (!sc) return;
+    const r = svgG.getBoundingClientRect();
+    const yPx = (ev.clientY - r.top) * (GH / r.height);
+    let z = (GH - GMg.b - yPx) / (GH - GMg.t - GMg.b) * sc.zMax;
+    z = Math.max(0, Math.min(state.M, z));
+    const upP = parcelAt(z);
+    const dnP = parcelAt(2 * state.M - z);
+    const y = sc.ys(z);
+    hoverG.innerHTML = `<line x1="${sc.xs(sc.tMin)}" x2="${sc.xs(sc.tMax)}" y1="${y}" y2="${y}" stroke="var(--ink-muted)" stroke-width="1" stroke-dasharray="3 3"/>`;
+    tooltip.style.display = "block";
+    tooltip.style.left = (ev.clientX + 16) + "px";
+    tooltip.style.top = (ev.clientY - 10) + "px";
+    tooltip.innerHTML = `
+      <div style="font-weight:800; margin-bottom:4px">높이 ${fmt0(z)} m</div>
+      <div class="row"><span><span class="sw" style="background:var(--dry)"></span>상승 시 기온</span><b>${fmt(upP.T)}℃</b></div>
+      <div class="row"><span><span class="sw" style="background:var(--dew)"></span>상승 시 이슬점</span><b>${fmt(upP.Td)}℃</b></div>
+      <div class="row"><span><span class="sw" style="background:var(--dry)"></span>하강 시 기온</span><b>${fmt(dnP.T)}℃</b></div>`;
+  });
+  pad.addEventListener("mouseleave", () => {
+    tooltip.style.display = "none";
+    hoverG.innerHTML = "";
+  });
+}
+
+/* ==================== 해설 (내레이션) ==================== */
+const narTitle = document.getElementById("narTitle");
+const narText = document.getElementById("narText");
+function narration() {
+  const k = keyValues();
+  const { u } = state; const M = state.M;
+  const p = parcelAt(u);
+  if (u <= 1) return {
+    id: "start", t: "🌬️ 출발!",
+    x: `${fmt(state.T0, 0)}℃의 공기 덩어리(이슬점 ${fmt(state.Td0, 0)}℃)가 산 앞 A 지점에 도착했어요. 산에 막힌 공기는 비탈을 따라 올라갈 수밖에 없답니다.`
+  };
+  if (u >= 2 * M - 1) {
+    const dT = k.TD - state.T0, dTd = k.TdD - state.Td0;
+    return {
+      id: "end", t: "🔥 도착 — 이것이 푄 현상!",
+      x: k.cloud
+        ? `D 지점의 기온은 ${fmt(k.TD)}℃로 A보다 ${fmt(dT)}℃나 높고, 이슬점은 ${fmt(k.TdD)}℃(${dTd >= 0 ? "+" : ""}${fmt(dTd)}℃)예요. 수증기를 산 앞에 비로 내려놓고 왔기 때문에 바람이 고온 건조해졌어요. 우리나라의 높새바람이 바로 이 원리랍니다!`
+        : `구름이 만들어지지 않아서 올라갈 때와 내려올 때 변화율(1℃/100 m)이 같았어요. 그래서 D의 기온은 A와 똑같은 ${fmt(k.TD)}℃! 푄 현상은 구름(응결)이 생겨야 일어나요. 이슬점을 기온에 가깝게 올려서 다시 실험해 보세요.`
+    };
+  }
+  if (p.phase === "dry-up") {
+    if (k.cloud && Math.abs(p.z - k.Hc) < M * 0.02) return {
+      id: "condense", t: "☁️ B 지점 — 구름 탄생!",
+      x: `높이 ${fmt0(k.Hc)} m에서 기온과 이슬점이 ${fmt(k.TB)}℃로 같아졌어요(포화!). 수증기가 물방울로 응결하기 시작하는 이 높이를 상승 응결 고도(H = 125 × (기온−이슬점))라고 해요.`
+    };
+    return {
+      id: "dry-up", t: "🎈 건조 단열 상승 중 (기온 −1℃/100 m)",
+      x: `위로 갈수록 기압이 낮아져 공기 덩어리가 팽창해요. 팽창하느라 에너지를 쓰니 기온이 100 m마다 1℃씩 낮아지고, 이슬점은 0.2℃씩만 낮아져요. 두 값이 점점 가까워지는 걸 그래프에서 확인해 보세요!`
+    };
+  }
+  if (p.phase === "moist-up") {
+    if (Math.abs(p.z - M) < M * 0.02) return {
+      id: "summit", t: "🏔️ C 지점 — 정상 통과!",
+      x: `정상의 기온은 ${fmt(k.TC)}℃. 이제 반대쪽 비탈로 내려갑니다. 구름과 비는 산 앞쪽에 두고 가요. 내려가는 공기는 어떻게 될까요?`
+    };
+    return {
+      id: "moist-up", t: "🌧️ 습윤 단열 상승 중 (기온 −0.5℃/100 m)",
+      x: `구름 속에서는 수증기가 응결하며 숨은열을 내놓아요. 그 열 덕분에 기온이 100 m마다 0.5℃씩만 낮아져요(이슬점 = 기온). 응결한 물방울은 비가 되어 바람받이 사면에 내립니다.`
+    };
+  }
+  if (Math.abs(p.z - M) < M * 0.02) return {
+    id: "summit", t: "🏔️ C 지점 — 정상 통과!",
+    x: `정상의 기온은 ${fmt(k.TC)}℃. 이제 반대쪽 비탈로 내려갑니다. 구름과 비는 산 앞쪽에 두고 가요.`
+  };
+  return {
+    id: "dry-down", t: "🔻 건조 단열 하강 중 (기온 +1℃/100 m)",
+    x: `내려갈수록 기압이 높아져 공기가 압축되고, 기온이 100 m마다 1℃씩 쭉쭉 올라가요. 구름이 없으니 내려가는 내내 건조 단열 변화! 이슬점은 0.2℃씩만 올라서 기온과 점점 멀어져요(= 건조해져요).`
+  };
+}
+function updateNarration(force) {
+  const n = narration();
+  if (!force && n.id === state.lastPhase) return;
+  state.lastPhase = n.id;
+  narTitle.textContent = n.t;
+  narText.textContent = n.x;
+}
+
+/* ==================== 읽기 패널 & 표 ==================== */
+function updateReadouts() {
+  const p = parcelAt(state.u);
+  const k = keyValues();
+  document.getElementById("roZ").innerHTML = `${fmt0(p.z)} <small>m</small>`;
+  document.getElementById("roT").innerHTML = `${fmt(p.T)} <small>℃</small>`;
+  document.getElementById("roTd").innerHTML = `${fmt(p.Td)} <small>℃</small>`;
+  const phaseName = { "dry-up": "건조 단열 상승", "moist-up": "습윤 단열 상승", "dry-down": "건조 단열 하강" }[p.phase];
+  document.getElementById("roPhase").textContent = state.u <= 0 ? "출발 대기 중" : (state.u >= 2 * state.M ? "도착 완료 🎉" : phaseName);
+  document.getElementById("roDelta").innerHTML = state.u >= 2 * state.M - 1
+    ? `+${fmt(k.TD - state.T0)} <small>℃</small>` : `— <small>℃</small>`;
+}
+function updateTable() {
+  const k = keyValues();
+  const rows = [
+    ["A (출발)", "0", fmt(state.T0), fmt(state.Td0)],
+    ...(k.cloud ? [["B (응결 시작)", fmt0(k.Hc), fmt(k.TB), fmt(k.TB)]] : []),
+    ["C (정상)", fmt0(state.M), fmt(k.TC), fmt(k.TdC)],
+    ["D (도착)", "0", fmt(k.TD), fmt(k.TdD)],
+  ];
+  document.getElementById("valTable").innerHTML =
+    `<tr><th>지점</th><th>높이 (m)</th><th>기온 (℃)</th><th>이슬점 (℃)</th></tr>` +
+    rows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join("")}</tr>`).join("");
+}
+
+/* ==================== 애니메이션 & 조작 ==================== */
+const btnPlay = document.getElementById("btnPlay");
+let rafId = null, lastTs = null;
+function frame(ts) {
+  if (!state.playing) return;
+  if (lastTs == null) lastTs = ts;
+  const dt = Math.min((ts - lastTs) / 1000, 0.05);
+  lastTs = ts;
+  state.u += dt * state.speed * (2 * state.M / 16); // 1×에서 약 16초 여정
+  if (state.u >= 2 * state.M) { state.u = 2 * state.M; stop(); }
+  tick();
+  if (state.playing) rafId = requestAnimationFrame(frame);
+}
+function tick() {
+  drawParcel();
+  drawGraphLive();
+  updateReadouts();
+  updateNarration();
+}
+function play() {
+  if (state.u >= 2 * state.M) state.u = 0;
+  state.playing = true; lastTs = null;
+  btnPlay.textContent = "⏸ 일시정지";
+  rafId = requestAnimationFrame(frame);
+}
+function stop() {
+  state.playing = false;
+  if (rafId) cancelAnimationFrame(rafId);
+  btnPlay.textContent = state.u >= 2 * state.M ? "🔄 다시 보기" : "▶ 출발!";
+}
+btnPlay.addEventListener("click", () => state.playing ? stop() : play());
+document.getElementById("btnReset").addEventListener("click", () => { stop(); state.u = 0; state.lastPhase = null; rebuild(); btnPlay.textContent = "▶ 출발!"; });
+document.querySelectorAll(".btn.speed").forEach(b => b.addEventListener("click", () => {
+  document.querySelectorAll(".btn.speed").forEach(x => x.classList.remove("on"));
+  b.classList.add("on");
+  state.speed = parseFloat(b.dataset.speed);
+}));
+
+/* 단계별 보기 */
+function stepPoints() {
+  const k = keyValues(), M = state.M;
+  return k.cloud
+    ? [0, k.Hc * 0.5, k.Hc, (k.Hc + M) / 2, M, M + M * 0.5, 2 * M]
+    : [0, M * 0.5, M, M + M * 0.5, 2 * M];
+}
+function jumpStep(dir) {
+  stop();
+  const pts = stepPoints();
+  let idx = pts.findIndex(v => v >= state.u - 1);
+  if (idx < 0) idx = pts.length - 1;
+  idx = Math.max(0, Math.min(pts.length - 1, (state.u > pts[idx] - 1 && dir > 0 ? idx : idx) + dir));
+  state.u = pts[idx];
+  state.lastPhase = null;
+  tick();
+  btnPlay.textContent = state.u >= 2 * state.M ? "🔄 다시 보기" : "▶ 출발!";
+}
+document.getElementById("btnNext").addEventListener("click", () => jumpStep(1));
+document.getElementById("btnPrev").addEventListener("click", () => jumpStep(-1));
+
+/* 슬라이더 */
+const inT0 = document.getElementById("inT0"), inTd0 = document.getElementById("inTd0"), inM = document.getElementById("inM");
+function syncSliders() {
+  state.T0 = +inT0.value;
+  inTd0.max = state.T0 - 2;
+  if (+inTd0.value > state.T0 - 2) inTd0.value = state.T0 - 2;
+  state.Td0 = +inTd0.value;
+  state.M = +inM.value;
+  document.getElementById("outT0").textContent = `${state.T0}℃`;
+  document.getElementById("outTd0").textContent = `${state.Td0}℃`;
+  document.getElementById("outM").textContent = `${fmt0(state.M)} m`;
+}
+function rebuild() {
+  syncSliders();
+  state.u = Math.min(state.u, 2 * state.M);
+  buildMountain();
+  buildGraph();
+  updateTable();
+  state.lastPhase = null;
+  tick();
+}
+[inT0, inTd0, inM].forEach(el => el.addEventListener("input", () => { stop(); state.u = 0; rebuild(); btnPlay.textContent = "▶ 출발!"; }));
+
+/* ==================== 탭 ==================== */
+document.querySelectorAll("nav.tabs button").forEach(b => b.addEventListener("click", () => {
+  document.querySelectorAll("nav.tabs button").forEach(x => x.classList.remove("active"));
+  document.querySelectorAll("section.tab").forEach(x => x.classList.remove("active"));
+  b.classList.add("active");
+  document.getElementById("tab-" + b.dataset.tab).classList.add("active");
+}));
+
+/* ==================== 퀴즈 ==================== */
+const quiz = { score: 0, streak: 0, idx: 0, results: [], scn: null, answered: false };
+const rnd = a => a[Math.floor(Math.random() * a.length)];
+function newScenario() {
+  const diff = rnd([4, 8, 12, 16]);            // 기온-이슬점 차 → H = 500~2000
+  const H = 125 * diff;
+  const Ms = [1500, 2000, 2500, 3000].filter(m => m > H);
+  const M = rnd(Ms);
+  const T0 = rnd([18, 20, 22, 24, 25, 26, 28, 30]);
+  const Td0 = T0 - diff;
+  const TB = T0 - GD * H, TC = TB - GM * (M - H), TD = TC + GD * M, TdD = TC + GDEW * M;
+  return { T0, Td0, M, H, TB, TC, TD, TdD };
+}
+function buildQuestions(s) {
+  return [
+    { q: `① 구름이 만들어지기 시작하는 높이(상승 응결 고도 H)는 몇 m일까요?`, a: s.H, unit: "m",
+      hint: "H = 125 × (기온 − 이슬점)",
+      sol: `H = 125 × (${s.T0} − ${s.Td0}) = 125 × ${s.T0 - s.Td0} = ${fmt0(s.H)} m` },
+    { q: `② B 지점(높이 ${fmt0(s.H)} m)의 기온은 몇 ℃일까요?`, a: s.TB, unit: "℃",
+      hint: "A→B는 건조 단열 변화: 100 m마다 1℃씩 낮아져요.",
+      sol: `${s.T0} − 1℃ × ${fmt0(s.H)}/100 = ${s.T0} − ${fmt(s.H / 100)} = ${fmt(s.TB)} ℃` },
+    { q: `③ 산 정상 C(높이 ${fmt0(s.M)} m)의 기온은 몇 ℃일까요?`, a: s.TC, unit: "℃",
+      hint: "B→C는 구름 속! 습윤 단열 변화: 100 m마다 0.5℃씩 낮아져요.",
+      sol: `${fmt(s.TB)} − 0.5℃ × ${fmt0(s.M - s.H)}/100 = ${fmt(s.TB)} − ${fmt((s.M - s.H) / 200 * 1)} = ${fmt(s.TC)} ℃` },
+    { q: `④ 산을 다 내려온 D 지점의 기온은 몇 ℃일까요?`, a: s.TD, unit: "℃",
+      hint: "C→D는 구름이 없어요. 건조 단열 변화로 100 m마다 1℃씩 높아져요.",
+      sol: `${fmt(s.TC)} + 1℃ × ${fmt0(s.M)}/100 = ${fmt(s.TC)} + ${fmt(s.M / 100)} = ${fmt(s.TD)} ℃ → A(${s.T0}℃)보다 ${fmt(s.TD - s.T0)}℃ 높아요!` },
+    { q: `⑤ D 지점의 이슬점은 몇 ℃일까요?`, a: s.TdD, unit: "℃",
+      hint: "정상에서 이슬점 = 기온. 내려올 때 이슬점은 100 m마다 0.2℃씩 높아져요.",
+      sol: `${fmt(s.TC)} + 0.2℃ × ${fmt0(s.M)}/100 = ${fmt(s.TC)} + ${fmt(s.M * 0.002)} = ${fmt(s.TdD)} ℃ → A(${s.Td0}℃)보다 낮으니 더 건조해졌어요!` },
+  ];
+}
+let qList = [];
+function startQuizRound() {
+  quiz.scn = newScenario();
+  qList = buildQuestions(quiz.scn);
+  quiz.idx = 0; quiz.results = [];
+  document.getElementById("qFinal").style.display = "none";
+  document.getElementById("qCard").style.display = "block";
+  const s = quiz.scn;
+  document.getElementById("qScenario").innerHTML =
+    `🌡️ 기온 <b>${s.T0}℃</b>, 이슬점 <b>${s.Td0}℃</b>인 공기 덩어리가 높이 <b>${fmt0(s.M)} m</b>인 산을 넘습니다.
+     <br><span style="color:var(--ink-muted);font-size:13px">건조 단열 1℃ · 습윤 단열 0.5℃ · 이슬점 0.2℃ (100 m당)</span>`;
+  renderQuestion();
+}
+function renderDots() {
+  document.getElementById("qDots").innerHTML = qList.map((_, i) => {
+    const cls = i < quiz.results.length ? (quiz.results[i] ? "done-ok" : "done-no") : (i === quiz.idx ? "now" : "");
+    return `<span class="${cls}"></span>`;
+  }).join("");
+}
+function renderQuestion() {
+  quiz.answered = false;
+  const q = qList[quiz.idx];
+  document.getElementById("qText").textContent = q.q;
+  document.getElementById("qUnit").textContent = q.unit;
+  const inp = document.getElementById("qInput");
+  inp.value = ""; inp.disabled = false; inp.focus();
+  document.getElementById("qFeedback").className = "feedback";
+  document.getElementById("qHintBox").style.display = "none";
+  document.getElementById("qHintBox").textContent = "💡 " + q.hint;
+  document.getElementById("qNextWrap").style.display = "none";
+  renderDots();
+}
+function checkAnswer() {
+  if (quiz.answered) return;
+  const q = qList[quiz.idx];
+  const v = parseFloat(document.getElementById("qInput").value);
+  if (Number.isNaN(v)) return;
+  quiz.answered = true;
+  const ok = Math.abs(v - q.a) < 0.051;
+  quiz.results.push(ok);
+  const fb = document.getElementById("qFeedback");
+  if (ok) {
+    quiz.score += 10; quiz.streak += 1;
+    const cheer = quiz.streak >= 3 ? `🔥 ${quiz.streak}연속 정답! 대단해요!` : rnd(["🎉 정답!", "👏 완벽해요!", "✨ 훌륭해요!"]);
+    fb.className = "feedback ok";
+    fb.innerHTML = `<div class="head">${cheer} (+10점)</div><div>${q.sol}</div>`;
+  } else {
+    quiz.streak = 0;
+    fb.className = "feedback no";
+    fb.innerHTML = `<div class="head">😅 아쉬워요! 정답은 ${fmt(q.a)} ${q.unit}</div><div>${q.sol}</div>`;
+  }
+  document.getElementById("qScore").textContent = quiz.score;
+  document.getElementById("qStreak").textContent = quiz.streak;
+  document.getElementById("qInput").disabled = true;
+  document.getElementById("qNextWrap").style.display = "block";
+  document.getElementById("qNext").focus();
+  renderDots();
+}
+function nextQuestion() {
+  quiz.idx += 1;
+  if (quiz.idx >= qList.length) return showFinal();
+  renderQuestion();
+}
+function showFinal() {
+  const n = quiz.results.filter(Boolean).length, total = qList.length;
+  const [emo, msg] = n === total ? ["🏅", "완벽해요! 당신은 푄 마스터!"]
+    : n >= total - 1 ? ["🌟", "훌륭해요! 거의 다 왔어요!"]
+    : n >= Math.ceil(total / 2) ? ["💪", "좋아요! 개념 정리 탭을 보고 다시 도전해 봐요!"]
+    : ["🌱", "괜찮아요! 시뮬레이션을 다시 돌려 보고 도전하면 금방 늘어요!"];
+  document.getElementById("qCard").style.display = "none";
+  const f = document.getElementById("qFinal");
+  f.style.display = "block";
+  f.innerHTML = `<div class="big">${emo}</div><h3>${n} / ${total} 정답</h3><p>${msg}</p>
+    <div style="margin-top:16px"><button class="btn primary" id="qRestart">🎲 새로운 문제 도전!</button></div>`;
+  document.getElementById("qRestart").addEventListener("click", startQuizRound);
+  renderDots();
+}
+document.getElementById("qCheck").addEventListener("click", checkAnswer);
+document.getElementById("qInput").addEventListener("keydown", e => { if (e.key === "Enter") checkAnswer(); });
+document.getElementById("qHint").addEventListener("click", () => {
+  const b = document.getElementById("qHintBox");
+  b.style.display = b.style.display === "block" ? "none" : "block";
+});
+document.getElementById("qNext").addEventListener("click", nextQuestion);
+
+/* ==================== 시작 ==================== */
+rebuild();
+updateNarration(true);
+startQuizRound();
+</script>
+</body>
+</html>
